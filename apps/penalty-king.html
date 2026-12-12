@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>⚽ Penalty King! 👑</title>
+    <style>
+        :root {
+            --field-green: #4CAF50;
+            --ball-white: #FFFFFF;
+            --goal-net: #FFD700;
+            --player-color: #007BFF;
+            --bg-color: #1a1a2e;
+            --text-color: #E0E0E0;
+            --danger-red: #E74C3C;
+            --success-green: #2ECC71;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 10px;
+            min-height: 100vh;
+            touch-action: manipulation; /* Prevents mobile scrolling/zoom issues */
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 15px;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            color: var(--goal-net);
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        p.instructions {
+            font-size: 1.1em;
+            color: #ccc;
+            margin-top: -10px;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 500px;
+            background-color: var(--field-green);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #scoreboard {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            font-weight: bold;
+            padding: 10px 0;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+
+        #shot-area {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            background-color: rgba(0, 0, 0, 0.1); /* Inner field */
+            border: 5px solid var(--goal-net);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        /* Goal structure */
+        #goal-line {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 100%;
+            background-color: #FFF;
+        }
+
+        /* Ball */
+        #ball {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: var(--ball-white);
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: transform 0.5s ease-out;
+            z-index: 10;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Goalie */
+        #goalie {
+            position: absolute;
+            bottom: 0;
+            width: 60px;
+            height: 80px;
+            background-color: var(--player-color);
+            border-radius: 10px 10px 0 0;
+            transition: transform 0.4s ease-in-out, left 0.4s ease-in-out;
+            z-index: 11;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        /* Goalie Dive States (Managed by JS) */
+        .dive-left {
+            transform: translateX(-100px) rotate(10deg) !important;
+        }
+        .dive-right {
+            transform: translateX(100px) rotate(-10deg) !important;
+        }
+        .dive-center {
+             transform: translateX(-50%) !important;
+        }
+
+        /* Control Buttons */
+        #controls {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .control-button {
+            background-color: var(--danger-red);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            flex-grow: 1;
+            margin: 0 5px;
+            box-shadow: 0 4px #c0392b;
+        }
+
+        .control-button:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 #c0392b;
+        }
+
+        #restart-button {
+            background-color: var(--success-green);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1.1em;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 4px #1e8449;
+        }
+
+        #restart-button:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 #1e8449;
+        }
+
+        #message {
+            min-height: 40px;
+            font-size: 1.3em;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 400px) {
+            h1 {
+                font-size: 2em;
+            }
+            .control-button {
+                padding: 12px 15px;
+                font-size: 1em;
+            }
+            #scoreboard {
+                font-size: 1.2em;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>👑 Penalty King! ⚽</h1>
+        <p class="instructions">Tap the field where you want to shoot! (Best of 5)</p>
+    </header>
+
+    <div id="game-container">
+        
+        <div id="scoreboard">
+            <span id="player-score">YOU: 0</span>
+            <span id="round-display">Round: 1/5</span>
+            <span id="ai-score">AI: 0</span>
+        </div>
+
+        <div id="shot-area">
+            <div id="goal-line"></div>
+            <div id="ball"></div>
+            <div id="goalie"></div>
+        </div>
+
+        <div id="message">Tap the field to shoot!</div>
+
+        <div id="controls">
+            <button class="control-button" id="btn-left">⬅️ Left</button>
+            <button class="control-button" id="btn-right">Right ➡️</button>
+        </div>
+        
+        <button id="restart-button">Restart Game</button>
+
+    </div>
+
+    <script>
+        // --- Game State Variables ---
+        let playerScore = 0;
+        let aiScore = 0;
+        let currentRound = 1;
+        const MAX_ROUNDS = 5;
+        let isShooting = false;
+
+        // --- DOM Elements ---
+        const shotArea = document.getElementById('shot-area');
+        const ball = document.getElementById('ball');
+        const goalie = document.getElementById('goalie');
+        const playerScoreDisplay = document.getElementById('player-score');
+        const aiScoreDisplay = document.getElementById('ai-score');
+        const roundDisplay = document.getElementById('round-display');
+        const messageDisplay = document.getElementById('message');
+        const restartButton = document.getElementById('restart-button');
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+
+        // --- Game Logic Functions ---
+
+        function updateScoreboard() {
+            playerScoreDisplay.textContent = `YOU: ${playerScore}`;
+            aiScoreDisplay.textContent = `AI: ${aiScore}`;
+            roundDisplay.textContent = `Round: ${currentRound}/${MAX_ROUNDS}`;
+        }
+
+        function resetGame() {
+            playerScore = 0;
+            aiScore = 0;
+            currentRound = 1;
+            isShooting = false;
+            
+            // Reset UI
+            ball.style.transform = 'translateX(-50%)';
+            goalie.className = ''; // Clear dive classes
+            messageDisplay.textContent = "Tap the field to shoot!";
+            
+            updateScoreboard();
+            
+            // Clear any lingering transitions
+            setTimeout(() => {
+                 ball.style.transition = 'none';
+                 ball.style.transform = 'translateX(-50%)';
+            }, 50);
+        }
+
+        function endGame() {
+            isShooting = true;
+            let resultMessage = "";
+            
+            if (playerScore > aiScore) {
+                resultMessage = `🏆 YOU WIN! ${playerScore} - ${aiScore}! Ray Stinger is impressed!`;
+                saveHighScore(playerScore);
+            } else if (aiScore > playerScore) {
+                resultMessage = `😔 AI WINS! ${aiScore} - ${playerScore}. Ray Stinger says: "Try harder!"`;
+            } else {
+                resultMessage = `🤝 IT'S A DRAW! ${playerScore} - ${aiScore}. Better luck next time!`;
+            }
+            
+            messageDisplay.textContent = resultMessage;
+            
+            // Disable input
+            shotArea.style.pointerEvents = 'none';
+            btnLeft.disabled = true;
+            btnRight.disabled = true;
+        }
+
+        function nextRound() {
+            currentRound++;
+            
+            if (currentRound > MAX_ROUNDS) {
+                endGame();
+                return;
+            }
+            
+            // Reset UI for the next round
+            isShooting = false;
+            shotArea.style.pointerEvents = 'auto';
+            btnLeft.disabled = false;
+            btnRight.disabled = false;
+            
+            // Reset ball and goalie
+            ball.style.transition = 'transform 0.5s ease-out';
+            ball.style.transform = 'translateX(-50%)';
+            goalie.className = ''; 
+            
+            messageDisplay.textContent = `Round ${currentRound}: Time to score! 🥅`;
+            updateScoreboard();
+        }
+
+
+        // --- Core Game Simulation ---
+
+        function simulateShot(shotX) {
+            if (isShooting) return;
+            isShooting = true;
+            shotArea.style.pointerEvents = 'none';
+            
+            // 1. Determine Goalie Dive
+            // Goalie dives left (0-33%), right (34-66%), or center (67-100%)
+            const diveRoll = Math.random();
+            let diveDirection;
+            if (diveRoll < 0.33) {
+                diveDirection = 'left';
+            } else if (diveRoll < 0.66) {
+                diveDirection = 'right';
+            } else {
+                diveDirection = 'center';
+            }
+            
+            goalie.className = `dive-${diveDirection}`;
+
+            // 2. Animate Ball
+            // Calculate target position based on click (shotX is percentage from 0 to 100)
+            const targetX = shotX - 50; // Shift from center
+            
+            // Apply transition for visual effect
+            ball.style.transition = 'transform 0.5s ease-out';
+            ball.style.transform = `translateX(${targetX}%)`;
+
+            // 3. Check for Goal/Save after animation completes
+            setTimeout(() => {
+                
+                let isGoal = false;
+                let saveReason = "";
+
+                // Check if the shot is aligned with the dive
+                if (diveDirection === 'left' && shotX < 40) {
+                    // Shot is low/left, Goalie dives left -> SAVE
+                    isGoal = false;
+                    saveReason = "Goalie saves it with a glorious dive!";
+                } else if (diveDirection === 'right' && shotX > 60) {
+                    // Shot is low/right, Goalie dives right -> SAVE
+                    isGoal = false;
+                    saveReason = "Goalie makes a spectacular save!";
+                } else if (diveDirection === 'center' && Math.abs(shotX - 50) < 15) {
+                    // Shot is center, Goalie dives center -> SAVE
+                    isGoal = false;
+                    saveReason = "The goalie is perfectly positioned to block it!";
+                } else {
+                    // All other shots are goals!
+                    isGoal = true;
+                    saveReason = "GOAL! Unstoppable finish!";
+                }
+
+                // 4. Update Score and Message
+                if (isGoal) {
+                    playerScore++;
+                    messageDisplay.innerHTML = `<span style="color: var(--success-green);">⚽ GOAL!</span> ${saveReason}`;
+                } else {
+                    messageDisplay.innerHTML = `<span style="color: var(--danger-red);">❌ SAVE!</span> ${saveReason}`;
+                }
+                
+                updateScoreboard();
+                
+                // 5. Proceed to next round
+                setTimeout(nextRound, 1000); 
+
+            }, 500); // Matches the CSS transition time
+        }
+
+
+        // --- Event Handlers ---
+
+        // 1. Handle Tap/Click on the Shot Area
+        shotArea.addEventListener('click', (e)
+
+<a href="../" style="position:fixed;right:10px;bottom:10px;z-index:99999;font:600 12px system-ui;background:#120f1f;color:#fff;padding:6px 10px;border-radius:999px;text-decoration:none;opacity:.85">⚽ made by Ray Stinger · arcade</a>
+</body>
+</html>
